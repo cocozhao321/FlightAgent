@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlightAgent ✈</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #f0f4f9;
+      --surface:    #ffffff;
+      --border:     #e2e8f0;
+      --accent:     #4f8ef7;
+      --accent2:    #7c5cfc;
+      --user-bg:    linear-gradient(135deg, #4f8ef7, #7c5cfc);
+      --agent-bg:   #f8fafc;
+      --text:       #1a202c;
+      --muted:      #94a3b8;
+      --code-bg:    #f1f5f9;
+      --radius:     18px;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* subtle grid bg */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(79,142,247,.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,142,247,.07) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 800px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,.85);
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+    }
+
+    .logo {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      background: var(--user-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(79,142,247,.35);
+    }
+
+    .header-text h1 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -.2px;
+    }
+
+    .header-text p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .status-dot {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .status-dot::before {
+      content: "";
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 6px #34d399;
+    }
+
+    /* ── Messages ── */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      scroll-behavior: smooth;
+    }
+
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    .bubble-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      animation: fadeUp .3s ease both;
+    }
+    .bubble-row.user { flex-direction: row-reverse; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      margin-top: 2px;
+    }
+    .avatar.agent {
+      background: var(--user-bg);
+      box-shadow: 0 3px 10px rgba(79,142,247,.3);
+    }
+    .avatar.user {
+      background: #e2e8f0;
+      color: #64748b;
+    }
+
+    .msg-group { display: flex; flex-direction: column; gap: 4px; max-width: 78%; }
+    .bubble-row.user .msg-group { align-items: flex-end; }
+
+    .sender {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 4px;
+      font-weight: 500;
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .bubble.agent {
+      background: var(--agent-bg);
+      border: 1px solid var(--border);
+      border-top-left-radius: 4px;
+      color: var(--text);
+    }
+    .bubble.user {
+      background: var(--user-bg);
+      color: #fff;
+      border-top-right-radius: 4px;
+      box-shadow: 0 4px 16px rgba(79,142,247,.25);
+    }
+
+    .timestamp {
+      font-size: 10px;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    /* ── Markdown inside agent bubbles ── */
+    .bubble.agent p  { margin: 0 0 4px; }
+    .bubble.agent p:last-child { margin-bottom: 0; }
+    .bubble.agent p:empty { display: none; }
+    .bubble.agent ul, .bubble.agent ol { padding-left: 20px; margin: 6px 0 10px; }
+    .bubble.agent li { margin: 4px 0; }
+    .bubble.agent strong { font-weight: 600; color: #1a202c; }
+    .bubble.agent em { font-style: italic; color: #c4c9d9; }
+    .bubble.agent a  { color: var(--accent); text-decoration: none; }
+    .bubble.agent a:hover { text-decoration: underline; }
+    .bubble.agent code {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      color: #0369a1;
+    }
+    .bubble.agent pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      border-radius: 10px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    .bubble.agent pre code { background: none; border: none; padding: 0; color: #0369a1; }
+    .bubble.agent h1, .bubble.agent h2, .bubble.agent h3 {
+      font-weight: 600;
+      color: #1a202c;
+      margin: 12px 0 6px;
+    }
+    .bubble.agent h1 { font-size: 17px; }
+    .bubble.agent h2 { font-size: 15px; }
+    .bubble.agent h3 { font-size: 14px; }
+    .bubble.agent table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+    .bubble.agent th, .bubble.agent td {
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      text-align: left;
+    }
+    .bubble.agent th {
+      background: rgba(79,142,247,.12);
+      color: #fff;
+      font-weight: 600;
+    }
+    .bubble.agent tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+    .bubble.agent hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+    .bubble.agent blockquote {
+      border-left: 3px solid var(--accent);
+      padding-left: 12px;
+      color: var(--muted);
+      margin: 8px 0;
+    }
+
+    /* ── Typing indicator ── */
+    .typing {
+      display: flex;
+      gap: 5px;
+      padding: 14px 16px;
+      align-items: center;
+    }
+    .typing span {
+      width: 7px; height: 7px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: .2s; }
+    .typing span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: .5; }
+      40%           { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* ── Suggestions ── */
+    #suggestions {
+      padding: 0 24px 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .suggestion {
+      padding: 7px 13px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      background: var(--agent-bg);
+      transition: border-color .2s, color .2s;
+      font-family: inherit;
+    }
+    .suggestion:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Input area ── */
+    #input-area {
+      padding: 14px 20px 18px;
+      border-top: 1px solid var(--border);
+      background: rgba(255,255,255,.95);
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+
+    .input-box {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 10px 10px 16px;
+      transition: border-color .2s;
+    }
+    .input-box:focus-within { border-color: var(--accent); }
+
+    #input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      line-height: 1.5;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+    #input::placeholder { color: var(--muted); }
+
+    #send {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: var(--user-bg);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: opacity .2s, transform .1s;
+    }
+    #send:hover:not(:disabled) { transform: scale(1.05); }
+    #send:disabled { opacity: 0.35; cursor: default; }
+    #send svg { fill: #fff; width: 15px; height: 15px; }
+
+    .hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">✈️</div>
+    <div class="header-text">
+      <h1>FlightAgent</h1>
+      <p>机票DIY智能助手 · 支持中英文</p>
+    </div>
+    <div class="status-dot">在线</div>
+  </header>
+
+  <div id="messages"></div>
+
+  <div id="suggestions">
+    <button class="suggestion" onclick="fillInput('如何用ExpertFlyer查子舱位余票？')">ExpertFlyer 怎么用？</button>
+    <button class="suggestion" onclick="fillInput('什么是开口机票？有什么好处？')">开口机票是什么？</button>
+    <button class="suggestion" onclick="fillInput('How do I use ITA Matrix Extension Codes?')">ITA Matrix Extension Codes</button>
+    <button class="suggestion" onclick="fillInput('什么是停留？如何利用停留省钱？')">停留策略</button>
+  </div>
+
+  <div id="input-area">
+    <div class="input-box">
+      <textarea id="input" rows="1" placeholder="输入问题…（Shift+Enter 换行）"></textarea>
+      <button id="send">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <p class="hint">对话仅保留在当前浏览器会话中</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+  marked.setOptions({ breaks: true, gfm: true });
+
+  const messagesEl   = document.getElementById('messages');
+  const inputEl      = document.getElementById('input');
+  const sendBtn      = document.getElementById('send');
+  const suggestionsEl = document.getElementById('suggestions');
+
+  let sessionId = null;
+
+  function now() {
+    return new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addBubble(text, role) {
+    const row = document.createElement('div');
+    row.className = `bubble-row ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = `avatar ${role}`;
+    avatar.textContent = role === 'agent' ? '✈' : 'C';
+
+    const group = document.createElement('div');
+    group.className = 'msg-group';
+
+    const sender = document.createElement('div');
+    sender.className = 'sender';
+    sender.textContent = role === 'agent' ? 'FlightAgent' : 'Coco';
+
+    const bubble = document.createElement('div');
+    bubble.className = `bubble ${role}`;
+    if (role === 'agent') {
+      bubble.innerHTML = marked.parse(text);
+    } else {
+      bubble.textContent = text;
+    }
+
+    const ts = document.createElement('div');
+    ts.className = 'timestamp';
+    ts.textContent = now();
+
+    group.appendChild(sender);
+    group.appendChild(bubble);
+    group.appendChild(ts);
+    row.appendChild(avatar);
+    row.appendChild(group);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function showTyping() {
+    const row = document.createElement('div');
+    row.className = 'bubble-row agent';
+    row.id = 'typing-indicator';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar agent';
+    avatar.textContent = '✈';
+
+    const group = document.createElement('div');
+    group.className = 'msg-group';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble agent typing';
+    bubble.innerHTML = '<span></span><span></span><span></span>';
+
+    group.appendChild(bubble);
+    row.appendChild(avatar);
+    row.appendChild(group);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function hideTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  function fillInput(text) {
+    inputEl.value = text;
+    inputEl.style.height = 'auto';
+    inputEl.style.height = inputEl.scrollHeight + 'px';
+    inputEl.focus();
+  }
+
+  async function send() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    // Hide suggestions after first message
+    suggestionsEl.style.display = 'none';
+
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    sendBtn.disabled = true;
+    addBubble(text, 'user');
+    showTyping();
+
+    try {
+      const body = { question: text };
+      if (sessionId) body.session_id = sessionId;
+
+      const res = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+      hideTyping();
+
+      if (!res.ok) {
+        addBubble('**错误：** ' + (data.detail || '发生了未知错误。'), 'agent');
+      } else {
+        sessionId = data.session_id;
+        addBubble(data.answer, 'agent');
+      }
+    } catch (e) {
+      hideTyping();
+      addBubble('网络错误，请确认服务器正在运行。', 'agent');
+    }
+
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  sendBtn.addEventListener('click', send);
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = inputEl.scrollHeight + 'px';
+  });
+
+  // Welcome message
+  addBubble('你好！我是 **FlightAgent**，你的机票DIY智能助手。\n\n可以问我：\n- 便宜机票搜索策略\n- ExpertFlyer / ITA Matrix 使用方法\n- 票规解读（停留、开口、子舱位等）\n- 行程规划建议\n\n支持中英文提问 👋', 'agent');
+</script>
+</body>
+</html>
